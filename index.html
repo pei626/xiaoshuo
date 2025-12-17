@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校园小说站</title>
+
+<style>
+:root{
+  --bg:#0f1220;
+  --card:#171a2f;
+  --text:#e7e9ff;
+  --muted:#aab0ff;
+  --accent:#6c7cff;
+  --fontSize:16px;
+}
+body.light{
+  --bg:#f5f6fb;
+  --card:#ffffff;
+  --text:#222;
+  --muted:#666;
+  --accent:#6c7cff;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+
+header{
+  position:sticky;
+  top:0;
+  background:rgba(0,0,0,.3);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid #2a2f8f;
+}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;font-weight:700}
+nav{margin-left:auto;display:flex;gap:16px}
+nav a{color:var(--muted);cursor:pointer}
+
+.card{
+  background:var(--card);
+  border:1px solid #2a2f8f;
+  border-radius:16px;
+  padding:16px;
+  margin-bottom:16px;
+}
+
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+
+.book{cursor:pointer}
+.tag{font-size:12px;background:#1f2366;border-radius:999px;padding:2px 8px;margin-right:6px}
+
+.reader{display:none}
+.chapters li{cursor:pointer;color:var(--muted);padding:6px;border-radius:6px}
+.chapters li.active{background:var(--accent);color:white}
+
+button{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid #2a2f8f;
+  background:#0f1433;
+  color:var(--text);
+  cursor:pointer
+}
+button.primary{background:var(--accent);border:none}
+
+#content{
+  font-size:var(--fontSize);
+  line-height:1.9;
+  white-space:pre-wrap;
+}
+
+footer{text-align:center;color:var(--muted);padding:24px}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap brand">
+    <div class="logo">书</div>
+    <strong>校园小说站</strong>
+    <nav>
+      <a onclick="showHome()">首页</a>
+      <a onclick="toggleTheme()">🌙 / ☀️</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="home">
+  <h2>推荐小说</h2>
+  <div class="grid" id="list"></div>
+</section>
+
+<section id="reader" class="reader">
+  <button onclick="showHome()">← 返回</button>
+
+  <div class="card">
+    <h2 id="r-title"></h2>
+    <p id="r-desc"></p>
+  </div>
+
+  <div class="card">
+    <h3>章节</h3>
+    <ul id="chapters" class="chapters"></ul>
+  </div>
+
+  <div class="card">
+    <h3 id="c-title"></h3>
+
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button onclick="prevChapter()">←</button>
+      <button onclick="nextChapter()">→</button>
+      <span id="wordCount" style="margin-left:auto;font-size:12px;color:var(--muted)"></span>
+    </div>
+
+    <article id="content"></article>
+
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button onclick="changeFont(-1)">A-</button>
+      <button onclick="changeFont(1)">A+</button>
+      <button onclick="toggleShelf()">📚 加入书架</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>评论</h3>
+    <textarea id="commentInput" placeholder="说点什么…" style="width:100%;height:60px"></textarea>
+    <button onclick="addComment()" class="primary">发表</button>
+    <ul id="comments"></ul>
+  </div>
+
+</section>
+
+</main>
+
+<footer>© 校园小说站</footer>
+
+<script>
+const books = [
+  {
+    id:1,
+    title:'校草刘振宇不会爱上校花！',
+    desc:'慢热 · 校园 · 日常恋爱',
+    chapters:[
+      {t:'第一章 相遇',file:'novels/1.txt'},
+      {t:'第二章 好友',file:'novels/2.txt'},
+      {t:'第三章 聊天',file:'novels/3.txt'},
+      {t:'第四章 甜蜜',file:'novels/4.txt'},
+      {t:'第五章 关心',file:'novels/5.txt'}
+    ]
+  }
+];
+
+let currentBook=null;
+let currentIndex=0;
+let fontSize=Number(localStorage.getItem('fontSize')||16);
+
+const home=document.getElementById('home');
+const reader=document.getElementById('reader');
+const list=document.getElementById('list');
+const chapters=document.getElementById('chapters');
+const cTitle=document.getElementById('c-title');
+const content=document.getElementById('content');
+const rTitle=document.getElementById('r-title');
+const rDesc=document.getElementById('r-desc');
+
+function render(){
+  list.innerHTML='';
+  books.forEach(b=>{
+    const d=document.createElement('div');
+    d.className='card book';
+    d.innerHTML=`<span class="tag">校园</span><h4>${b.title}</h4><p>${b.desc}</p>`;
+    d.onclick=()=>openBook(b.id);
+    list.appendChild(d);
+  });
+}
+
+function openBook(id){
+  currentBook=books.find(x=>x.id===id);
+  currentIndex=Number(localStorage.getItem('read_'+id)||0);
+
+  home.style.display='none';
+  reader.style.display='block';
+
+  rTitle.textContent=currentBook.title;
+  rDesc.textContent=currentBook.desc;
+
+  chapters.innerHTML='';
+  currentBook.chapters.forEach((c,i)=>{
+    const li=document.createElement('li');
+    li.textContent=c.t;
+    li.onclick=()=>openChapter(i);
+    chapters.appendChild(li);
+  });
+
+  openChapter(currentIndex);
+}
+
+function openChapter(i){
+  currentIndex=i;
+  localStorage.setItem('read_'+currentBook.id,i);
+
+  [...chapters.children].forEach((li,idx)=>{
+    li.classList.toggle('active',idx===i);
+  });
+
+  cTitle.textContent=currentBook.chapters[i].t;
+
+  fetch(currentBook.chapters[i].file)
+    .then(r=>r.text())
+    .then(t=>{
+      content.textContent=t;
+      document.getElementById('wordCount').textContent='字数：'+t.replace(/\s/g,'').length;
+      loadComments();
+    });
+}
+
+function nextChapter(){
+  if(currentIndex<currentBook.chapters.length-1) openChapter(currentIndex+1);
+  else alert('已经是最后一章');
+}
+function prevChapter(){
+  if(currentIndex>0) openChapter(currentIndex-1);
+  else alert('已经是第一章');
+}
+
+function changeFont(n){
+  fontSize+=n;
+  content.style.fontSize=fontSize+'px';
+  localStorage.setItem('fontSize',fontSize);
+}
+
+function toggleShelf(){
+  let s=JSON.parse(localStorage.getItem('shelf')||'[]');
+  if(!s.includes(currentBook.id)){s.push(currentBook.id);alert('已加入书架')}
+  localStorage.setItem('shelf',JSON.stringify(s));
+}
+
+function addComment(){
+  const v=commentInput.value.trim();
+  if(!v)return;
+  const k=`comments_${currentBook.id}_${currentIndex}`;
+  const a=JSON.parse(localStorage.getItem(k)||'[]');
+  a.push(v);
+  localStorage.setItem(k,JSON.stringify(a));
+  commentInput.value='';
+  loadComments();
+}
+function loadComments(){
+  const ul=document.getElementById('comments');
+  const k=`comments_${currentBook.id}_${currentIndex}`;
+  const a=JSON.parse(localStorage.getItem(k)||'[]');
+  ul.innerHTML=a.map(x=>`<li>${x}</li>`).join('');
+}
+
+function showHome(){
+  reader.style.display='none';
+  home.style.display='block';
+}
+
+function toggleTheme(){
+  document.body.classList.toggle('light');
+  localStorage.setItem('theme',document.body.className);
+}
+
+if(localStorage.getItem('theme')) document.body.className=localStorage.getItem('theme');
+
+document.addEventListener('keydown',e=>{
+  if(reader.style.display==='block'){
+    if(e.key==='ArrowRight') nextChapter();
+    if(e.key==='ArrowLeft') prevChapter();
+  }
+});
+
+render();
+</script>
+
+</body>
+</html>
